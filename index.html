@@ -2729,7 +2729,7 @@ function schedule(){if(!raf)raf=requestAnimationFrame(function(){raf=0;render();
 function mount(key,html){var a=$('#app');if(mountedKey!==key){a.innerHTML=html;mountedKey=key;window.scrollTo(0,0)}}
 function render(){renderInner();applyBg()}
 var lastTabR='';
-function needMode(){return !!(S.step==='app'&&!S.readonly&&S.got.fam&&S.fam&&!S.fam.inv&&S.got.people&&me()&&isT())}
+function needMode(){return !!(S.step==='app'&&!S.readonly&&S.got.fam&&S.fam&&S.modeSeen!==S.fid&&LS.get('qf-mode-'+S.fid)!=='1'&&S.got.people&&me()&&isT())}
 function vMode(){
   var card=function(v,t,d){return '<div class="card"><h3>'+tx(t)+'</h3><p class="muted">'+tx(d)+'</p><button class="btn block" data-a="chooseMode" data-v="'+v+'">'+tx('mode.choose',{m:tx(t)})+'</button></div>'};
   return '<section class="auth"><h1>'+tx('mode.first')+'</h1><p class="lead">'+tx('mode.first.lead')+'</p>'+card('win','mode.win','mode.win.hint')+card('keep','mode.keep','inv.hint')+'</section>';
@@ -3322,7 +3322,10 @@ var A={
  },
  chooseMode:function(el){
    if(!isT())return;
-   return run(function(){return db.doc('families/'+S.fid).update({inv:{on:el.dataset.v==='keep',cap:25,since:Date.now()}})});
+   var want=el.dataset.v==='keep',i=fam().inv,fid=S.fid;
+   var done=function(){S.modeSeen=fid;LS.set('qf-mode-'+fid,'1');schedule()};
+   if(i&&!!i.on===want){done();return}
+   return run(function(){return db.doc('families/'+fid).update({inv:{on:want,cap:(i&&i.cap)||25,since:Date.now()}})}).then(function(ok){if(ok)done()});
  },
  setMode:function(el){
    var want=el.dataset.v==='keep',on=invOn(),cap=(fam().inv&&fam().inv.cap)||25;
