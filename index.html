@@ -571,6 +571,7 @@ input[type=file]{width:100%}
 "ban.title":"Accès retiré","ban.text":"Un parent t'a retiré de la famille. Tu peux demander à revenir, une fois par jour.","ban.ask":"Demander à revenir","ban.asked":"Demande envoyée. Un parent va la lire.","ban.blocked":"Un parent a bloqué les demandes.","ban.retry":"Vérifier","ban.out":"Me déconnecter","expel.title":"Expulser","expel.warn":"Efface définitivement ses points, quêtes et messages de la famille. Il ne pourra revenir que si tu acceptes sa demande.","expel.ph":"Écris son prénom pour confirmer","expel.btn":"Expulser et effacer","err.expelconf":"Le prénom ne correspond pas.","toast.expelled":"{name} a été expulsé.","bans.title":"Expulsés","bans.asked":"Demande de retour ({n})","bans.blocked":"Bloqué","bans.banned":"Expulsé","bans.readmit":"Réadmettre","bans.refuse":"Refuser","bans.block":"Bloquer","bans.unblock":"Débloquer","bans.forget":"Oublier","toast.readmitted":"{name} est de retour.","toast.banupd":"Mis à jour.","toast.forgotten":"Supprimé.",
 "mode.first":"Choisis ton mode","mode.first.lead":"Il s'applique à toute la famille. Tu pourras le changer plus tard dans les réglages.","mode.choose":"Choisir « {m} »",
 "mode.list":"Quêtes du mode « {m} »","mode.other":"Quêtes de l'autre mode","mode.move":"Passer en « {m} »",
+"toast.walletwait":"Solde pas encore à jour : demande à un parent d'ouvrir l'application.",
 "mode.label":"Mode de points","mode.win":"Gagner","mode.keep":"Préserver","mode.win.hint":"Chaque quête validée rapporte ses points.",
 "reason.rat":"Rattrapage : {t}","n.free":"Rappel gratuit : « {t} » n'est pas faite, aucun point retiré aujourd'hui.",
 "inv.saved":"Capital enregistré.",
@@ -1179,6 +1180,7 @@ input[type=file]{width:100%}
 "ban.title":"Access removed","ban.text":"A parent removed you from the family. You can ask to come back, once a day.","ban.ask":"Ask to come back","ban.asked":"Request sent. A parent will read it.","ban.blocked":"A parent blocked requests.","ban.retry":"Check again","ban.out":"Sign out","expel.title":"Expel","expel.warn":"Permanently erases their points, quests and messages from the family. They can only return if you accept their request.","expel.ph":"Type their name to confirm","expel.btn":"Expel and erase","err.expelconf":"The name does not match.","toast.expelled":"{name} was expelled.","bans.title":"Expelled","bans.asked":"Request to return ({n})","bans.blocked":"Blocked","bans.banned":"Expelled","bans.readmit":"Readmit","bans.refuse":"Refuse","bans.block":"Block","bans.unblock":"Unblock","bans.forget":"Forget","toast.readmitted":"{name} is back.","toast.banupd":"Updated.","toast.forgotten":"Deleted.",
 "mode.first":"Choose your mode","mode.first.lead":"It applies to the whole family. You can change it later in the settings.","mode.choose":"Choose “{m}”",
 "mode.list":"Quests in “{m}” mode","mode.other":"Quests from the other mode","mode.move":"Move to “{m}”",
+"toast.walletwait":"Balance not up to date yet: ask a parent to open the app.",
 "mode.label":"Points mode","mode.win":"Earn","mode.keep":"Preserve","mode.win.hint":"Each approved quest earns its points.",
 "reason.rat":"Make-up: {t}","n.free":"Free reminder: “{t}” is not done, no points lost today.",
 "inv.saved":"Allowance saved.",
@@ -1787,6 +1789,7 @@ input[type=file]{width:100%}
 "ban.title":"Acceso retirado","ban.text":"Un padre te ha retirado de la familia. Puedes pedir volver, una vez al día.","ban.ask":"Pedir volver","ban.asked":"Solicitud enviada. Un padre la leerá.","ban.blocked":"Un padre ha bloqueado las solicitudes.","ban.retry":"Comprobar","ban.out":"Cerrar sesión","expel.title":"Expulsar","expel.warn":"Borra para siempre sus puntos, misiones y mensajes de la familia. Solo podrá volver si aceptas su solicitud.","expel.ph":"Escribe su nombre para confirmar","expel.btn":"Expulsar y borrar","err.expelconf":"El nombre no coincide.","toast.expelled":"{name} ha sido expulsado.","bans.title":"Expulsados","bans.asked":"Solicitud de regreso ({n})","bans.blocked":"Bloqueado","bans.banned":"Expulsado","bans.readmit":"Readmitir","bans.refuse":"Rechazar","bans.block":"Bloquear","bans.unblock":"Desbloquear","bans.forget":"Olvidar","toast.readmitted":"{name} ha vuelto.","toast.banupd":"Actualizado.","toast.forgotten":"Eliminado.",
 "mode.first":"Elige tu modo","mode.first.lead":"Se aplica a toda la familia. Podrás cambiarlo más tarde en los ajustes.","mode.choose":"Elegir «{m}»",
 "mode.list":"Misiones del modo «{m}»","mode.other":"Misiones del otro modo","mode.move":"Pasar a «{m}»",
+"toast.walletwait":"Saldo aún no actualizado: pide a un padre que abra la aplicación.",
 "mode.label":"Modo de puntos","mode.win":"Ganar","mode.keep":"Preservar","mode.win.hint":"Cada misión aprobada da sus puntos.",
 "reason.rat":"Recuperación: {t}","n.free":"Aviso gratis: «{t}» no está hecha, hoy no se pierden puntos.",
 "inv.saved":"Capital guardado.",
@@ -2340,7 +2343,13 @@ function pushDm(ch,id,text){
 /* Mode inversé : capital hebdomadaire, retrait des quêtes non faites à temps */
 var invOn=function(){var i=fam().inv;return !!(i&&i.on)};
 var invT=0;
-function invSoon(){if(!invOn()||!isT()||S.readonly)return;clearTimeout(invT);invT=setTimeout(invSync,1500)}
+function walletSync(){
+  if(!isT()||S.readonly||!S.got.fam||!S.got.ledger||!S.got.quests||!S.got.people||!S.got.wallet)return;
+  kids().forEach(function(k){var a=Math.max(0,avail(k.id)),cur=S.wallet.filter(function(x){return x.id===k.id})[0];
+    if(!cur||cur.avail!==a)dref('wallet',k.id).set({avail:a,last:''}).catch(function(){})});
+}
+function invSoon(){if(!isT()||S.readonly)return;clearTimeout(invT);invT=setTimeout(function(){invSync();walletSync()},1500)}
+setInterval(function(){if(S.fid&&S.step==='app')invSoon()},60000);
 function wkKey(t){var d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)}
 function nextDue(t){var d=new Date(t);do{d.setDate(d.getDate()+1)}while(d.getTime()<=Date.now());return d.getTime()}
 function invSync(){
@@ -2399,7 +2408,7 @@ function wipeKid(k){
   })};
   return db.doc('families/'+fid+'/banned/'+uid).set({pseudo:k.pseudo,login:k.login||normLogin(k.pseudo),age:k.age||0,at:Date.now(),asked:false,blocked:false,n:0}).then(function(){
     return [col('ledger').where('kid','==',uid),col('quests').where('assignedTo','==',uid),col('quests').where('doneBy','==',uid),col('wishes').where('for','==',uid),col('wishes').where('by','==',uid),col('notifs').where('to','==',uid),col('messages').where('ch','==',uid),col('messages').where('from','==',uid)].reduce(function(p,q){return p.then(function(){return delQ(q)})},Promise.resolve());
-  }).then(function(){return dref('people',uid).delete()});
+  }).then(function(){return dref('wallet',uid).delete().catch(function(){})}).then(function(){return dref('people',uid).delete()});
 }
 function bansBlock(){
   if(!isT()||!S.banned.length)return '';
@@ -2464,7 +2473,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',function(){naviga
 var qMode=function(q){return q.mode==='keep'?'keep':'win'};
 var curMode=function(){return invOn()?'keep':'win'};
 Object.defineProperty(S,'quests',{get:function(){return (S.allQuests||[]).filter(function(q){return qMode(q)===curMode()||q.status==='a_valider'})},set:function(v){S.allQuests=v}});
-function stopFamily(){if(window.NT){NT.ready={};NT.prev={}}unsubs.forEach(function(u){try{u()}catch(e){}});unsubs=[];clearTimeout(slowT);stopPrefs();S.prefPid=null;S.fid=null;S.fam=null;S.people=[];S.quests=[];S.wishes=[];S.ledger=[];S.notifs=[];S.messages=[];S.dms=[];S.reports=[];S.banned=[];S.got={};S.slow=false}
+function stopFamily(){if(window.NT){NT.ready={};NT.prev={}}unsubs.forEach(function(u){try{u()}catch(e){}});unsubs=[];clearTimeout(slowT);stopPrefs();S.prefPid=null;S.fid=null;S.fam=null;S.people=[];S.quests=[];S.wishes=[];S.ledger=[];S.wallet=[];S.notifs=[];S.messages=[];S.dms=[];S.reports=[];S.banned=[];S.got={};S.slow=false}
 function onSubErr(e){if(e&&e.code==='revoked'){S.step='blocked';render();return}if(e&&e.code==='permission-denied'&&S.step==='resolve'){checkBan();return}S.slow=true;schedule()}
 function startFamily(fid,role){
   if(S.fid===fid&&unsubs.length)return;
@@ -2477,6 +2486,7 @@ function startFamily(fid,role){
   sub('quests',fd.collection('quests').orderBy('createdAt','desc'));
   sub('wishes',fd.collection('wishes').orderBy('createdAt','desc'));
   sub('ledger',fd.collection('ledger').orderBy('at','desc'));
+  if(tut)unsubs.push(fd.collection('wallet').onSnapshot(function(snap){S.wallet=snap.docs.map(function(d){return Object.assign({},d.data(),{id:d.id})});S.got.wallet=true;invSoon()},function(){}));
   if(tut){sub('notifs',fd.collection('notifs').orderBy('at','desc').limit(60));sub('messages',fd.collection('messages').orderBy('at','desc').limit(200));sub('reports',fd.collection('reports').orderBy('at','desc').limit(50));sub('banned',fd.collection('banned'))}
   else{sub('notifs',fd.collection('notifs').where('to','==',S.uid),byAtDesc(60));sub('messages',fd.collection('messages').where('ch','in',['family',S.uid]),byAtDesc(200));sub('dms',fd.collection('dms').where('members','array-contains',S.uid),byAtDesc(200))}
   slowT=setTimeout(function(){if(!S.got.people){S.slow=true;schedule()}},10000);
@@ -3539,8 +3549,16 @@ var A={
    var w=W(el.dataset.id),m=me();if(!w||w.status!=='accepte')return;
    if(avail(m.id)<w.cost){toast(tx('toast.needpoints'),true);return}
    return run(function(){
-     return col('ledger').doc('w-'+w.id+'-'+m.id+'-'+rid()).set({kid:m.id,delta:-w.cost,reason:w.title,at:Date.now(),type:'echange',ref:w.id}).then(function(){
-       return w.once?dref('wishes',w.id).update({status:'echange',redeemedBy:m.id,exchangedAt:Date.now()}):col('wishes').add({title:w.title,note:w.note||'',by:w.by,for:m.id,cost:w.cost,status:'echange',redeemedBy:m.id,exchangedAt:Date.now(),createdAt:Date.now(),fromCatalog:w.id});
+     var wid=w.once?w.id:col('wishes').doc().id,lid='w-'+wid;
+     return dref('wallet',m.id).get().then(function(sn){
+       var have=sn.exists?sn.data().avail:-1;
+       if(have<w.cost){toast(tx('toast.walletwait'),true);throw new Error('stop')}
+       var b=db.batch();
+       b.set(dref('ledger',lid),{kid:m.id,delta:-w.cost,reason:w.title,at:Date.now(),type:'echange',ref:w.id});
+       b.set(dref('wallet',m.id),{avail:have-w.cost,last:lid});
+       if(w.once)b.update(dref('wishes',w.id),{status:'echange',redeemedBy:m.id,exchangedAt:Date.now()});
+       else b.set(dref('wishes',wid),{title:w.title,note:w.note||'',by:w.by,for:m.id,cost:w.cost,status:'echange',redeemedBy:m.id,exchangedAt:Date.now(),createdAt:Date.now(),fromCatalog:w.id});
+       return b.commit();
      }).then(function(){return notify('tuteurs',tx('n.exchange',{name:m.pseudo,c:w.cost,t:w.title}),'todo')});
    },tx('toast.exchanged'));
  },
